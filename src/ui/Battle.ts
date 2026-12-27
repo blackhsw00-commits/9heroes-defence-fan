@@ -3,7 +3,7 @@ import { HEROES, SUPERS } from '../data/heroes';
 import type { Camera } from '../engine/Camera';
 import type { Layout } from '../engine/Viewport';
 import type { World } from '../engine/World';
-import { E, INK, P, at } from '../entities/art';
+import { E, INK, L, P, at } from '../entities/art';
 import { Biho } from '../entities/Biho';
 import { heroCard } from './cards';
 import { box, text, type Rect } from './draw';
@@ -36,7 +36,7 @@ export function drawHud(ui: UiContext, l: Layout, w: World, cam: Camera, st: Hud
   // 스테이지 명패
   const pw = 74;
   woodBoard(c, { x: s.x + half - pw / 2, y: s.y - 3, w: pw, h: 24 }, 5);
-  text(c, w.stage.label, s.x + half, s.y + 10, 14, W.cream, { align: 'center', weight: 900, outline: INK });
+  text(c, w.stage.label.replace('-', ' - '), s.x + half, s.y + 10, 15, '#2a1408', { align: 'center', weight: 900 });
   text(c, `웨이브 ${Math.max(1, w.waveIndex + 1)}/${w.waveCount}`, s.x + half, s.y + 31, 11, '#ffffff', { align: 'center', weight: 800, outline: INK });
 
   // 왼쪽 위 버튼
@@ -45,7 +45,9 @@ export function drawHud(ui: UiContext, l: Layout, w: World, cam: Camera, st: Hud
   const bx = (i: number): Rect => ({ x: s.x + 7 + i * (b + 4), y: by, w: b, h: b });
   const icon = (i: number, on: boolean, fn: () => void, draw: () => void): void => {
     const r = bx(i);
-    ui.button(r, '', fn, { on });
+    ui.region(r, fn);
+    box(c, r, 7, on ? '#ffe04a' : '#f0a850', INK, 2.6);
+    box(c, { x: r.x + 3, y: r.y + 3, w: r.w - 6, h: r.h - 6 }, 5, on ? '#fff08a' : '#f8bc6c');
     at(c, r.x + b / 2, r.y + b / 2, 0, draw);
   };
   icon(0, st.paused, act.pause, () => { box(c, { x: -8, y: -9, w: 6, h: 18 }, 2, W.cream, INK, 1.6); box(c, { x: 2, y: -9, w: 6, h: 18 }, 2, W.cream, INK, 1.6); });
@@ -100,18 +102,17 @@ export function drawHud(ui: UiContext, l: Layout, w: World, cam: Camera, st: Hud
 function bar(ui: UiContext, l: Layout, w: World, st: HudState, act: HudActions): void {
   const { c } = ui;
   const b = l.bar;
-  c.fillStyle = '#4a2f1a';
+  c.fillStyle = '#3a2416';
   c.fillRect(0, b.y, l.w, l.h - b.y);
-  c.fillStyle = W.wood;
-  c.fillRect(0, b.y, l.w, 5);
-  c.strokeStyle = INK;
-  c.lineWidth = 2.5;
-  c.beginPath();
-  c.moveTo(0, b.y);
-  c.lineTo(l.w, b.y);
-  c.moveTo(0, b.y + 6);
-  c.lineTo(l.w, b.y + 6);
-  c.stroke();
+  c.globalAlpha = 0.5;
+  for (let i = 1; i < 5; i++) L(c, `M0,${b.y + (b.h * i) / 5} Q${l.w * 0.3},${b.y + (b.h * i) / 5 + 5} ${l.w * 0.6},${b.y + (b.h * i) / 5} T${l.w},${b.y + (b.h * i) / 5}`, '#1e100a', 2);
+  c.globalAlpha = 1;
+  // 울퉁불퉁한 나무 테두리
+  let d = `M-4,${b.y + 8}`;
+  for (let i = 0; i <= 16; i++) d += ` L${(l.w * i) / 16},${b.y + (i % 3) * 0.9 - 1}`;
+  P(c, `${d} L${l.w + 4},${b.y + 8} Z`, '#d9964a', 2.4);
+  // 양 끝을 덮는 나뭇잎
+  for (const [dx, dy, rot, k] of [[2, 10, -2.4, 1.1], [-8, 26, -2.9, 1.2], [-4, 46, 2.9, 1.1], [-16, 2, -1.9, 0.9]] as const) at(c, l.w + dx, b.y + dy, rot, () => { P(c, 'M0,-7 Q14,-15 30,0 Q14,13 0,7 Z', '#7fc82a', 2.2); L(c, 'M3,0 L24,0', '#3a7a14', 1.6); }, k);
   ui.block({ x: 0, y: b.y, w: l.w, h: l.h - b.y });
 
   const twoRow = l.cardRows === 2;
@@ -164,12 +165,13 @@ function bar(ui: UiContext, l: Layout, w: World, st: HudState, act: HudActions):
 
 function emptySlot(ui: UiContext, r: Rect): void {
   const { c } = ui;
-  box(c, r, 5, '#241a16', INK, 2.4);
+  box(c, r, 4, '#1a120f', INK, 2.4);
+  box(c, { x: r.x + 3, y: r.y + 3, w: r.w - 6, h: r.h - 6 }, 3, '#33241c', '#0f0a08', 1.6);
   const cx = r.x + r.w / 2;
   const cy = r.y + r.h / 2;
   const q = Math.min(r.w, r.h) * 0.24;
-  c.strokeStyle = '#4f3c30';
-  c.lineWidth = 4;
+  c.strokeStyle = '#1c120d';
+  c.lineWidth = 5;
   c.beginPath();
   c.moveTo(cx - q, cy - q);
   c.lineTo(cx + q, cy + q);
@@ -182,7 +184,7 @@ function emptySlot(ui: UiContext, r: Rect): void {
 function minimap(ui: UiContext, l: Layout, w: World, cam: Camera, r: Rect): void {
   const { c } = ui;
   const k = r.w / FIELD.width;
-  box(c, r, 4, 'rgba(12,10,18,.72)', INK, 1.5);
+  box(c, r, 4, 'rgba(20,18,26,.6)', undefined, 0);
   c.fillStyle = 'rgba(255,255,255,.16)';
   c.fillRect(r.x + Math.max(0, cam.x) * k, r.y, Math.min(r.w, cam.visible(l) * k), r.h);
   for (const u of w.units) {
@@ -202,7 +204,6 @@ function banner(ui: UiContext, l: Layout, w: World): void {
   const label = b ? b.text : `스테이지 ${w.stage.label}`;
   const size = Math.min(26, l.w * 0.06);
   c.globalAlpha = Math.min(1, (b ? b.t : 2.2 - w.time) * 3);
-  c.font = `900 ${size}px sans-serif`;
   const pw = Math.max(180, Math.min(l.w - 30, label.length * size + 70));
   woodBoard(c, { x: l.w / 2 - pw / 2, y: y - size, w: pw, h: size * 2 }, 8, b?.boss ? '#a8342c' : W.wood);
   text(c, label, l.w / 2, y + 1, size, b?.boss ? '#ffe0d0' : W.cream, { align: 'center', weight: 900, outline: INK, max: pw - 20 });

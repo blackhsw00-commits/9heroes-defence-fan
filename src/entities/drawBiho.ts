@@ -1,4 +1,4 @@
-import { E, INK, P, limb, swing, wing, type Ctx, type Pose } from './art';
+import { E, L, P, eye, leaf, swing, tube, wing, type Ctx, type Pose } from './art';
 
 interface Coat { fur: string; dark: string; stripe: string; wing: string; wingFar: string; tip: string }
 /** 변신 단계별 털빛: 비호 → 전장의 비호 → 백호 → 금강 비호 */
@@ -9,6 +9,7 @@ const COATS: readonly Coat[] = [
   { fur: '#ffcf3a', dark: '#dca01c', stripe: '#5a2a08', wing: '#fff3b0', wingFar: '#e0b84a', tip: '#ffffff' },
 ];
 const CREAM = '#fff1d6';
+const INK_NOSE = '#d8606a';
 
 const ell = (c: Ctx, x: number, y: number, rx: number, ry: number, f: string, rot = 0): void => E(c, x, y, rx, ry, f, 0, rot);
 const blob = (c: Ctx, x: number, y: number, rx: number, ry: number, f: string, rot = 0, lw = 2.2): void => E(c, x, y, rx, ry, f, lw, rot);
@@ -58,46 +59,38 @@ export function drawBiho(c: Ctx, p: Pose): void {
 
   // 꼬리
   const tw = Math.sin(t) * 6;
-  c.lineCap = 'round';
-  for (const [w, col] of [[10, INK], [6.5, FUR]] as const) {
-    c.strokeStyle = col;
-    c.lineWidth = w;
-    c.beginPath();
-    c.moveTo(-28, -30);
-    c.bezierCurveTo(-46, -26, -44, -52 + tw, -58, -50 + tw);
-    c.stroke();
-  }
-  limb(c, -55, -50.5 + tw, -59, -50 + tw, 6.5, STRIPE);
+  tube(c, -26, -30, -48, -20, -52, -46 + tw, 8, 6, FUR);
+  tube(c, -52, -45 + tw, -53, -56 + tw, -61, -55 + tw, 6.4, 5, STRIPE);
   stripe(c, -43, -40 + tw * 0.4, -46, -38, -49, -41 + tw * 0.6);
 
   // 다리. 공중에서는 접고, 강하 중에는 앞발을 내밈
   const leg = (x: number, ph: number, color: string): void => {
     if (air) {
-      const front = x > 0;
-      if (diving && front) limb(c, x, -22, x + 20, -10, 9, color);
-      else limb(c, x, -20, x - 10, -7, 9, color);
-    } else {
-      const d = Math.sin(s + ph) * 11 * run;
-      limb(c, x, -20, x + d, -4, 9, color);
-      ell(c, x + d + 3, -3, 6.5, 3.6, CREAM);
+      if (diving && x > 0) { tube(c, x, -24, x + 14, -20, x + 24, -10, 11, 8, color); for (const y of [-13, -9, -5]) P(c, `M${x + 26},${y} L${x + 34},${y + 3} L${x + 26},${y + 3} Z`, '#ffffff', 1.1); }
+      else tube(c, x, -22, x + 2, -10, x - 10, -6, 11, 7, color);
+      return;
     }
+    const d = Math.sin(s + ph) * 11 * run;
+    const up = -Math.max(0, Math.cos(s + ph)) * 4 * run;
+    tube(c, x, -24, x + (x < 0 ? -5 : 4) + d * 0.3, -12, x + d, -5 + up, 13, 8, color);
+    P(c, `M${x + d - 5},${-6 + up} Q${x + d + 6},${-9 + up} ${x + d + 10},${-2 + up} L${x + d + 9},${up} L${x + d - 5},${up} Z`, CREAM, 1.9);
+    L(c, `M${x + d + 3},${-3 + up} l0,2.6 M${x + d + 6.4},${-3 + up} l0,2.6`, STRIPE, 1.1);
   };
   leg(-24, 0, FUR_DARK);
   leg(12, 2.8, FUR_DARK);
   leg(-17, 3.6, FUR);
 
   // 몸통
-  blob(c, -3, -30, 31, 16, FUR, -0.04, 2.5);
-  ell(c, 0, -21, 22, 6.5, CREAM);
-  for (const x of [-24, -15, -6]) stripe(c, x, -43 + Math.abs(x + 8) * 0.12, x + 4, -36, x - 1, -28, 3.6);
-
+  P(c, 'M-33,-30 Q-34,-46 -18,-47 Q-4,-44 10,-51 Q28,-54 31,-38 Q32,-20 16,-15 Q4,-12 -8,-18 Q-20,-12 -28,-17 Q-33,-22 -33,-30 Z', FUR, 2.4);
+  P(c, 'M8,-46 Q26,-44 28,-30 Q26,-18 14,-15 Q2,-13 -9,-18 Q6,-22 8,-46 Z', CREAM, 0);
+  for (const [x, y] of [[-26, -46], [-17, -47], [-8, -46], [1, -48]] as const) P(c, `M${x - 2.6},${y} Q${x + 5},${y + 8} ${x - 1},${y + 19} Q${x + 1},${y + 8} ${x + 3.6},${y - 0.6} Z`, STRIPE, 0);
   // 가까운 앞발: 공격 시 할퀴기
   if (p.atk > 0) {
     c.save();
     c.translate(20, -28);
     c.rotate(-0.35 + claw * 0.85);
-    limb(c, 0, 0, 22, 4, 10, FUR);
-    blob(c, 25, 4, 8, 6.5, CREAM);
+    tube(c, -2, -4, 10, 6, 22, 3, 13, 10, FUR);
+    blob(c, 25, 4, 8, 7, CREAM);
     for (const y of [-1, 4, 9]) poly(c, [30, y - 2, 40, y + 1, 30, y + 2], '#ffffff', 1);
     c.restore();
   } else {
@@ -106,36 +99,36 @@ export function drawBiho(c: Ctx, p: Pose): void {
 
   if (p.f === 1 || p.f === 3) {
     // 전장의 목도리 / 금강 갑주
-    poly(c, [8, -46, 26, -44, 27, -24, 12, -17, 2, -28], p.f === 1 ? '#c0392f' : '#8a4fd0');
+    poly(c, [4, -48, 30, -44, 31, -30, 16, -20, 2, -30], p.f === 1 ? '#c0392f' : '#8a4fd0');
     if (p.f === 3) blob(c, 17, -29, 5, 5, '#fff6c8', 0, 1.8);
   }
   // 머리
   c.save();
-  c.translate(32, -46);
+  c.translate(27, -51);
   c.rotate(roaring ? -0.35 : p.atk > 0 ? claw * 0.12 : 0);
-  blob(c, -9, -14, 5.5, 6, FUR);
-  ell(c, -9, -13, 2.6, 3, '#ffc6a8');
-  blob(c, 6, -16, 5.5, 6, FUR);
-  ell(c, 6, -15, 2.6, 3, '#ffc6a8');
-  if (roaring || p.atk > 0.2) {
-    // 벌린 입
-    poly(c, [2, 6, 19, 5, 15, roaring ? 19 : 14, 3, roaring ? 17 : 13], '#8c1f24');
-    poly(c, [15, 5, 17.5, 12, 19, 5], '#ffffff', 1);
-    poly(c, [5, 6, 6.5, 12, 8.5, 6], '#ffffff', 1);
+  const open = roaring || p.atk > 0.2;
+  blob(c, -11, -17, 6.6, 6.6, FUR);
+  ell(c, -10.6, -16.4, 3.4, 3.4, STRIPE);
+  blob(c, 13, -19, 5.8, 6, FUR);
+  ell(c, 13.4, -18.4, 3, 3, STRIPE);
+  if (open) {
+    P(c, `M-2,8 L25,5 L22,${roaring ? 22 : 17} Q10,${roaring ? 27 : 21} 0,${roaring ? 20 : 15} Z`, FUR, 2.2);
+    P(c, `M3,7 L24,5 L20,${roaring ? 18 : 14} Q10,${roaring ? 22 : 17} 4,${roaring ? 16 : 12} Z`, '#8c1f24', 1.2);
   }
-  blob(c, 0, -1, 17, 15, FUR, 0, 2.5);
-  poly(c, [-15, 2, -22, 9, -12, 11], CREAM, 1.8);
-  ell(c, 11, 6, 9.5, 6, CREAM);
-  poly(c, [15, 0, 21, 1, 18, 5], STRIPE, 0);
-  // 이마의 王 무늬
-  stripe(c, 0, -12, 4, -13, 8, -11, 2);
-  stripe(c, 1, -8, 4, -9, 8, -7, 2);
-  stripe(c, 4.5, -13, 4.5, -9, 4.5, -5, 2);
-  stripe(c, -15, -5, -10, -4, -7, -6);
-  stripe(c, -16, 1, -11, 1, -8, -1);
-  // 눈
-  ell(c, 8, -2, 4, 3, '#fff36b', 0.2);
-  ell(c, 9.5, -2, 1.5, 2.6, STRIPE);
+  // 볼 갈기까지 이어지는 얼굴
+  P(c, 'M-17,-6 Q-15,-22 2,-22 Q18,-22 21,-8 Q30,-5 29,3 Q26,10 14,10 Q8,13 -2,12 L-12,18 L-12,10 L-21,11 L-16,4 L-23,1 Z', FUR, 2.4);
+  P(c, 'M10,-2 Q26,-7 29,2 Q27,10 14,9.6 Q6,12 -2,10.6 Q2,2 10,-2 Z', CREAM, 0);
+  P(c, 'M-16,4 L-22,2 L-15,-1 Z M-12,10 L-20,10.6 L-14,5 Z', CREAM, 0);
+  if (open) P(c, 'M8,9 L10,16 L13,8.6 Z M20,7.4 L23,14 L24.6,5.6 Z', '#ffffff', 1.1);
+  P(c, 'M20,-4 Q27,-6 29,-1 Q26,3 22,1 Z', INK_NOSE, 0);
+  if (!open) L(c, 'M24,1.6 Q22,6 15,6.4 M24,1.6 Q26,5 28,4', STRIPE, 1.5);
+  // 이마의 王 무늬와 볼 줄무늬
+  L(c, 'M1,-19.6 L11,-20 M2,-16 L10.6,-16.4 M3.4,-12.6 L9.4,-12.8 M6.2,-20 L6.4,-12.6', STRIPE, 2);
+  P(c, 'M-15,-11 L-5,-8 L-15,-7 Z M-17,-3 L-7,-2 L-17,1 Z', STRIPE, 0);
+  if (p.f === 3) P(c, 'M-12,-12 Q-2,-18 6,-12 Q14,-17 22,-9 Q21,1 13,0 Q7,-1 6,-4 Q2,2 -6,0 Q-12,-3 -12,-12 Z', '#1c161e', 0);
+  if (p.f === 3) { leaf(c, -10, -8, -28, -13, 4, '#1c161e'); leaf(c, -10, -6, -26, -3, 3.4, '#1c161e'); }
+  eye(c, 1, -6, 4.8, true);
+  eye(c, 15.4, -7, 4, true);
   c.restore();
 
   // 가까운 쪽 날개

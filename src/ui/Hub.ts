@@ -4,8 +4,8 @@ import type { Armor, UnitType } from '../data/types';
 import { STAGES_PER_WORLD, WORLDS, makeStage, type Theme } from '../data/waves';
 import { heroOpen, skillOpen, superOpen, type SaveData } from '../engine/Save';
 import type { Layout } from '../engine/Viewport';
-import { INK, P, at } from '../entities/art';
-import { CELL, sprite } from '../entities/sprites';
+import { E, INK, L, P, at } from '../entities/art';
+import { sprite } from '../entities/sprites';
 import { heroCard } from './cards';
 import { box, text, type Rect } from './draw';
 import type { UiContext } from './UiContext';
@@ -29,9 +29,24 @@ export function drawHub(ui: UiContext, l: Layout, s: SaveData, st: HubState, act
 
   // 상단 탭
   const th = 38;
-  const menuW = Math.min(72, z.w * 0.18);
-  ui.button({ x: z.x + 6, y: z.y + 6, w: menuW, h: th }, '메뉴', act.back, { size: 15 });
-  const tw = Math.min(150, (z.w - menuW - 24) / 3);
+  const menuW = Math.min(84, z.w * 0.2);
+  // 왼쪽 위 구석의 둥근 메뉴 다이얼
+  const mr = menuW * 0.92;
+  const mx = z.x + menuW * 0.3;
+  const my = z.y + 4;
+  E(c, mx, my, mr, mr * 0.78, '#1c2a14', 3);
+  for (let i = 0; i < 9; i++) {
+    const a = (i * Math.PI) / 9 + 0.06;
+    c.beginPath();
+    c.ellipse(mx, my, mr * 0.96, mr * 0.74, 0, a, a + 0.18);
+    c.ellipse(mx, my, mr * 0.8, mr * 0.6, 0, a + 0.18, a, true);
+    c.fillStyle = '#a8d838';
+    c.fill();
+  }
+  E(c, mx, my, mr * 0.76, mr * 0.57, '#e2ecf0', 2.4);
+  text(c, '메뉴', z.x + menuW * 0.38, z.y + 20, Math.min(22, menuW * 0.27), W.yellow, { align: 'center', weight: 900, outline: '#3a1c08' });
+  ui.region({ x: 0, y: 0, w: z.x + menuW + 8, h: z.y + 52 }, act.back);
+  const tw = Math.min(150, (z.w - menuW - 34) / 3);
   const tx = z.x + z.w - tw * 3 - 6;
   const sup = superOpen(s, st.cheat);
   ([['up', '업그레이드'], ['super', '슈퍼히어로'], ['map', '지도']] as const).forEach(([t, name], i) => {
@@ -78,9 +93,7 @@ function map(ui: UiContext, a: Rect, s: SaveData, st: HubState, act: HubActions)
 
   const m: Rect = { x: a.x, y: a.y + hh + 6, w: a.w, h: a.h - hh - 6 };
   paper(c, m);
-  c.globalAlpha = 0.75;
-  box(c, { x: m.x + 14, y: m.y + 13, w: m.w - 28, h: m.h - 26 }, 14, TINT[world.theme]);
-  c.globalAlpha = 1;
+  mapDeco(ui, m, world.theme, w);
   // 세로로 긴 화면에서는 길을 세로로 눕힘
   const tall = m.h > m.w * 1.05;
   const at2 = (i: number): { x: number; y: number } => {
@@ -88,7 +101,7 @@ function map(ui: UiContext, a: Rect, s: SaveData, st: HubState, act: HubActions)
     return tall ? { x: m.x + m.w * (0.06 + py * 0.88), y: m.y + m.h * (0.04 + px * 0.95) } : { x: m.x + m.w * px, y: m.y + m.h * py };
   };
   c.lineCap = c.lineJoin = 'round';
-  for (const [col, lw] of [['rgba(90,60,30,.35)', 15], ['#fffaf0', 10]] as const) {
+  for (const [col, lw] of [['rgba(120,90,50,.28)', 17], ['#fffdf0', 12]] as const) {
     c.strokeStyle = col;
     c.lineWidth = lw;
     c.beginPath();
@@ -110,21 +123,58 @@ function map(ui: UiContext, a: Rect, s: SaveData, st: HubState, act: HubActions)
     const hot = open && !done;
     at(c, p.x, p.y, 0, () => {
       if (done) {
-        P(c, 'M-2,16 L-2,-24 L2,-24 L2,16 Z', '#8a5a30', 2.2);
-        P(c, 'M2,-24 L28,-18 L2,-6 Z', '#ffffff', 2.4);
-        crown(c, 0, -31, 9);
+        P(c, 'M-10,17 Q0,13 12,17 L10,20 L-9,20 Z', '#c8b88a', 1.4);
+        P(c, 'M-6,17 L-3,-27 L2,-27 L0,17 Z', '#7a4a2a', 2);
+        P(c, 'M1,-26 Q12,-32 20,-24 Q26,-20 33,-24 L28,-6 Q20,-2 14,-7 Q8,-11 -1,-7 Z', '#fbfaf2', 2.2);
+        E(c, 15, -16, 3.6, 3.4, INK, 0);
+        crown(c, -1, -36, 10);
       } else {
-        const pulse = hot ? 1 + Math.sin(st.time * 5) * 0.05 : 1;
+        const pulse = hot ? 1 + Math.sin(st.time * 5) * 0.06 : 1;
         c.scale(pulse, pulse);
-        P(c, 'M-15,16 L-15,-12 Q0,-32 15,-12 L15,16 Z', !open ? '#7c8294' : boss ? '#c0453a' : '#4f9fe0', 3);
-        P(c, 'M0,-15 L0,3 M-7,-8 L7,-8', INK, 3);
+        const col = !open ? '#6c747c' : boss ? '#c0453a' : '#3f9fd0';
+        // 각진 입체 묘비
+        P(c, 'M8,18 L18,11 L18,-13 L10,-28 L2,-32 L-2,-24 Z', '#26323c', 2.2);
+        P(c, 'M-17,18 L-15,-12 L-7,-27 L4,-29 L12,-14 L13,18 L2,20 Z', col, 2.4);
+        L(c, 'M-8,-12 L4,-14 M-9,-5 L6,-7 M-9,2 L1,1 M6,4 L2,12', 'rgba(10,16,24,.75)', 1.8);
+        L(c, 'M-13,8 L-11,-11 L-5,-23', 'rgba(255,255,255,.5)', 1.6);
       }
     }, k * (boss ? 1.4 : 1));
     text(c, `${w + 1}-${i + 1}`, p.x, p.y + (boss ? 31 : 25) * k, 13 * Math.min(1.1, k), open ? '#ffffff' : '#d8d4cc', { align: 'center', weight: 900, outline: INK });
     if (open) ui.region({ x: p.x - 26, y: p.y - 34, w: 52, h: 68 }, () => act.start(idx));
   }
   const next = makeStage(Math.min(s.cleared, WORLDS.length * STAGES_PER_WORLD - 1));
-  if (next.world === w) text(c, `파란 묘비를 누르면 ${next.label} 시작`, m.x + m.w / 2, m.y + m.h - 18, 12.5, '#6a4a2a', { align: 'center', weight: 800, max: m.w - 40 });
+  if (next.world === w) text(c, `파란 묘비를 누르면 ${next.label} 시작`, m.x + m.w / 2, m.y + m.h - 18, 12.5, '#6a4a2a', { align: 'center', weight: 800, max: m.w - 60 });
+}
+
+/** 양피지에 잉크로 그린 나무·바위 낙서 */
+function mapDeco(ui: UiContext, m: Rect, theme: Theme, seed: number): void {
+  const { c } = ui;
+  c.save();
+  c.beginPath();
+  c.rect(m.x + 12, m.y + 12, m.w - 24, m.h - 24);
+  c.clip();
+  c.globalAlpha = 0.42;
+  const g = c.createRadialGradient(m.x + m.w / 2, m.y + m.h / 2, 10, m.x + m.w / 2, m.y + m.h / 2, Math.max(m.w, m.h) * 0.6);
+  g.addColorStop(0, TINT[theme]);
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g;
+  c.fillRect(m.x, m.y, m.w, m.h);
+  const n = Math.min(60, Math.round((m.w * m.h) / 5200));
+  const h = (i: number): number => Math.abs(Math.sin((i + seed * 100) * 12.9898) * 43758.5) % 1;
+  c.globalAlpha = 0.8;
+  for (let i = 0; i < n; i++) {
+    const x = m.x + 26 + h(i) * (m.w - 52);
+    const y = m.y + 34 + h(i + 500) * (m.h - 60);
+    at(c, x, y, 0, () => {
+      if (i % 4 === 3) L(c, 'M-8,0 q4,-6 8,0 q4,-5 8,0', '#8a7448', 1.6);
+      else if (theme === 'desert' || theme === 'road') P(c, 'M-2,8 L-2,-2 L-7,-2 L-7,-8 L-4,-8 L-4,-5 L-2,-5 L-2,-13 L2,-13 L2,-3 L4,-3 L4,-7 L7,-7 L7,0 L2,0 L2,8 Z', '#7aa85a', 1.3);
+      else if (theme === 'cave') P(c, 'M-6,8 L-5,-4 L0,-13 L5,-3 L6,8 Z', '#6ab8e8', 1.3);
+      else if (theme === 'volcano') P(c, 'M-11,8 L-4,-8 L4,-8 L11,8 Z M-4,-8 L0,-2 L4,-8 Z', '#c8684a', 1.3);
+      else if (theme === 'graveyard') P(c, 'M-6,8 L-6,-6 Q0,-13 6,-6 L6,8 Z', '#9aa4a8', 1.3);
+      else P(c, 'M-2,9 L-2,4 L-8,4 L-4,-2 L-6,-2 L0,-13 L6,-2 L4,-2 L8,4 L2,4 L2,9 Z', theme === 'snow' ? '#a8c8c0' : theme === 'harbor' || theme === 'bridge' ? '#8a9ac8' : '#6ab07a', 1.3);
+    }, 0.9 + h(i + 9) * 0.5);
+  }
+  c.restore();
 }
 
 // ───────────── 업그레이드 ─────────────
@@ -189,7 +239,7 @@ function unitArt(ui: UiContext, look: Parameters<typeof sprite>[0], form: number
   c.save();
   c.translate(x, y);
   c.scale(s, s);
-  c.drawImage(sp.img, -CELL.ox, -CELL.oy, CELL.w, CELL.h);
+  c.drawImage(sp.img, sp.x, sp.y, sp.w, sp.h);
   c.restore();
 }
 
@@ -217,10 +267,19 @@ function panel(r: Rect): { z: number; tall: boolean; x: number; w: number; top: 
   return { z, tall, x, w: r.x + r.w - x - 12, top: r.y + (r.h < 135 ? 14 : 22 * z), ax: r.x + art * 0.46, ay: r.y + r.h / 2, k: Math.min(3, r.h / 112, art / 95) };
 }
 
+/** 짙은 갈색 설명판과 조각된 테두리 */
+function infoPanel(ui: UiContext, r: Rect, t: number): void {
+  const { c } = ui;
+  box(c, r, 3, '#20140f', INK, 3);
+  box(c, { x: r.x + 4, y: r.y + 4, w: r.w - 8, h: r.h - 8 }, 2, '#2a1a13', '#5a3a26', 1.4);
+  // 구석에서 지켜보는 요리사 좀비
+  if (r.h > 150) { c.save(); c.translate(r.x + r.w - 24, r.y + r.h - 56); c.scale(-1, 1); unitArt(ui, 'chef', 0, 0, 0, Math.min(0.7, r.h / 330), 0, t); c.restore(); }
+}
+
 function detail(ui: UiContext, r: Rect, s: SaveData, st: HubState, act: HubActions): void {
   const { c } = ui;
   if (r.h < 60) return;
-  box(c, r, 8, W.panel, INK, 2.6);
+  infoPanel(ui, r, st.time);
   const small = r.h < 135;
   const { z, tall, x, w: cw, top, ax, ay, k: ak } = panel(r);
   const btn: Rect = { x: r.x + r.w - Math.min(180, cw) - 10, y: r.y + r.h - (small ? 40 : 48), w: Math.min(180, cw), h: small ? 34 : 40 };
@@ -296,7 +355,7 @@ function supers(ui: UiContext, a: Rect, s: SaveData, st: HubState, act: HubActio
   });
   const y = a.y + (ch + g) * Math.ceil(9 / per) + 6;
   const r: Rect = { x: a.x, y, w: a.w, h: a.y + a.h - y };
-  box(c, r, 8, W.panel, INK, 2.6);
+  infoPanel(ui, r, st.time);
   const i = st.superPick;
   const d = SUPERS[i]!;
   const lv = s.superLv[i]!;

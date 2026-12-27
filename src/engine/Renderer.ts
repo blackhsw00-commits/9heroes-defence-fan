@@ -2,7 +2,7 @@ import { FIELD, LANE_H, LANES } from '../data/config';
 import { Biho } from '../entities/Biho';
 import type { Projectile } from '../entities/Projectile';
 import { E, INK, L, P, at, type Ctx, type Pose } from '../entities/art';
-import { CELL, setSpriteScale, sprite } from '../entities/sprites';
+import { setSpriteScale, sprite } from '../entities/sprites';
 import type { Unit } from '../entities/Unit';
 import { text } from '../ui/draw';
 import { TAU, easeOut, lerp } from '../utils/math';
@@ -110,20 +110,19 @@ export class Renderer {
 
   private flame(x: number, y: number, k: number, t: number): void {
     const f = Math.sin(t * 13) * 3;
-    at(this.c, x, y, 0, () => {
-      this.c.fillStyle = '#ff6a1f';
-      this.c.beginPath();
-      this.c.moveTo(-10, 0);
-      this.c.quadraticCurveTo(-12, -14, -2 + f, -30);
-      this.c.quadraticCurveTo(2, -18, 7, -22 + f);
-      this.c.quadraticCurveTo(13, -8, 10, 0);
-      this.c.fill();
-      this.c.fillStyle = '#ffd84a';
-      this.c.beginPath();
-      this.c.moveTo(-6, 0);
-      this.c.quadraticCurveTo(-6, -9, f * 0.5, -18);
-      this.c.quadraticCurveTo(7, -8, 6, 0);
-      this.c.fill();
+    const { c } = this;
+    // 원작처럼 겹겹의 물방울 모양 불꽃
+    at(c, x, y, 0, () => {
+      for (const [q, col] of [[1, '#c8380a'], [0.88, '#ff8a14'], [0.62, '#ffd42a'], [0.34, '#fffbd0']] as const) {
+        c.fillStyle = col;
+        c.beginPath();
+        c.moveTo(-11 * q, -3 * q);
+        c.bezierCurveTo(-15 * q, -16 * q, -4 * q, -20 * q, (-1 + f) * q, -36 * q);
+        c.bezierCurveTo(3 * q, -26 * q, 6 * q, -26 * q, (9 + f * 0.6) * q, -25 * q);
+        c.bezierCurveTo(8 * q, -18 * q, 16 * q, -12 * q, 11 * q, -3 * q);
+        c.quadraticCurveTo(0, 4 * q, -11 * q, -3 * q);
+        c.fill();
+      }
     }, k);
   }
 
@@ -148,7 +147,7 @@ export class Renderer {
 
   private shadow(w: World, u: Unit): void {
     const k = Math.max(0.35, 1 - u.alt / 500);
-    this.c.globalAlpha = 0.25 * k;
+    this.c.globalAlpha = 0.55 * k;
     E(this.c, u.x, this.groundY(w, u), u.def.body * 1.3 * k, 5 * k * u.def.size, '#000000', 0);
     this.c.globalAlpha = 1;
   }
@@ -181,10 +180,10 @@ export class Renderer {
       c.rotate(u.tilt);
       c.translate(0, 30);
     }
-    c.drawImage(sp.img, -CELL.ox, -CELL.oy, CELL.w, CELL.h);
+    c.drawImage(sp.img, sp.x, sp.y, sp.w, sp.h);
     if (u.hitFlash > 0) {
       c.globalAlpha = Math.min(0.85, u.hitFlash * 9);
-      c.drawImage(this.white(sp.img), 0, 0, sp.img.width, sp.img.height, -CELL.ox, -CELL.oy, CELL.w, CELL.h);
+      c.drawImage(this.white(sp.img), 0, 0, sp.img.width, sp.img.height, sp.x, sp.y, sp.w, sp.h);
     }
     c.restore();
 
@@ -248,7 +247,7 @@ export class Renderer {
     switch (p.look) {
       case 'bullet': P(c, 'M-20,0 L2,-3 L2,3 Z', '#ffe9a0', 0); E(c, 3, 0, 5, 3.4, '#ffb52e', 1.6); break;
       case 'arrow': L(c, 'M-14,0 L8,0', INK, 4); L(c, 'M-14,0 L8,0', '#c99a55', 2); P(c, 'M7,-4 L15,0 L7,4 Z', '#e4ecf7', 1.4); break;
-      case 'cannonball': E(c, 0, 0, 9.5, 9.5, p.form >= 3 ? '#2fae5a' : '#3a3a46', 2.4); E(c, -3, -3, 2.6, 2.2, '#ffffff', 0); break;
+      case 'cannonball': E(c, 0, 0, 10.5, 10.5, p.form >= 3 ? '#2fae5a' : '#1f3f78', 2.4); E(c, 3, 3, 4.4, 4, 'rgba(255,255,255,.85)', 0); break;
       case 'rocket': P(c, `M-12,-4 L-26,${Math.sin(time * 50) * 4} L-12,4 Z`, '#ffb52e', 0); P(c, 'M-12,-5 L5,-5 Q14,0 5,5 L-12,5 Z', '#d8332c', 2); break;
       case 'bolt': case 'laser': {
         const col = p.look === 'laser' ? ['#ff4a4a', '#ffd0d0'] : [['#ffd83a', '#58c8ff', '#b06aff', '#ffe36b', '#4aeaa0'][p.form]!, '#ffffff'];
@@ -318,7 +317,7 @@ export class Renderer {
       c.translate(0, -30);
       c.rotate(b.rot);
       c.translate(0, 30);
-      c.drawImage(sp.img, -CELL.ox, -CELL.oy, CELL.w, CELL.h);
+      c.drawImage(sp.img, sp.x, sp.y, sp.w, sp.h);
       c.restore();
     });
     c.globalAlpha = 1;
@@ -384,7 +383,7 @@ export class Renderer {
     const { c } = this;
     const k = 1 - b.life / b.max;
     const r = b.r * (0.35 + easeOut(k) * 0.55);
-    const cols = { fire: ['#ff8a2e', '#ffd84a', '#fffbe0'], ice: ['#58c0ff', '#b8ecff', '#ffffff'], light: ['#ffd257', '#fff3a8', '#ffffff'], poof: ['#e8e4dc', '#ffffff', '#ffffff'] }[b.kind];
+    const cols = { fire: ['#ffc42e', '#fff08a', '#ffffff'], ice: ['#58c0ff', '#b8ecff', '#ffffff'], light: ['#ffd257', '#fff3a8', '#ffffff'], poof: ['#e8e4dc', '#ffffff', '#ffffff'] }[b.kind];
     c.globalAlpha = Math.min(1, (1 - k) * 2.2);
     const cy = b.gy - (b.kind === 'poof' ? 20 : r * 0.4);
     cols.forEach((col, layer) => {
@@ -397,7 +396,7 @@ export class Renderer {
         c.moveTo(b.x + Math.cos(a) * q * 0.55 + rr, cy + Math.sin(a) * q * 0.42);
         c.arc(b.x + Math.cos(a) * q * 0.55, cy + Math.sin(a) * q * 0.42, rr, 0, TAU);
       }
-      if (layer === 0) { c.strokeStyle = INK; c.lineWidth = 4; c.stroke(); }
+      if (layer === 0) { c.strokeStyle = b.kind === 'poof' ? '#8a8890' : b.kind === 'ice' ? '#2a5a9a' : '#a8480c'; c.lineWidth = 3; c.stroke(); }
       c.fill();
       c.fillRect(b.x - q * 0.5, cy - q * 0.35, q, q * 0.7);
     });

@@ -1,7 +1,7 @@
 import { formOf } from '../data/config';
 import type { Look } from '../data/types';
-import { INK, type Ctx } from '../entities/art';
-import { CELL, sprite } from '../entities/sprites';
+import { INK, L, type Ctx } from '../entities/art';
+import { sprite } from '../entities/sprites';
 import { rr, text, type Rect } from './draw';
 import { W } from './wood';
 
@@ -10,7 +10,7 @@ export const FORM_BG = [['#3f86d8', '#1f4f9a'], ['#8fd04a', '#4a8a24'], ['#c08af
 
 /** 얼굴이 카드 중앙에 오도록 하는 초상 위치: [x, y(머리 높이), 배율] */
 const FACE: Partial<Record<Look, readonly [number, number, number]>> = {
-  cat: [1, -40, 1.25], rooster: [8, -42, 1.05], fox: [6, -40, 1.05], boar: [8, -36, 0.95], goose: [8, -50, 1.05], raccoon: [2, -42, 1.1], bear: [3, -58, 0.95], frog: [0, -34, 0.88], dragon: [10, -54, 0.95], biho: [12, -44, 0.8],
+  cat: [3, -48, 1.34], rooster: [13, -60, 1.12], fox: [11, -55, 1.05], boar: [20, -58, 1.02], goose: [12, -65, 1.12], raccoon: [6, -57, 1.12], bear: [16, -80, 0.98], frog: [-28, -57, 1], dragon: [18, -73, 0.92], biho: [28, -54, 1.02],
 };
 
 export interface CardOpts {
@@ -26,9 +26,9 @@ export function portrait(c: Ctx, r: Rect, look: Look, form: number): void {
   c.beginPath();
   c.rect(r.x, r.y, r.w, r.h);
   c.clip();
-  c.translate(r.x + r.w / 2 - fx * s, r.y + r.h * 0.52 - fy * s);
+  c.translate(r.x + r.w / 2 - fx * s, r.y + r.h * 0.54 - fy * s);
   c.scale(s, s);
-  c.drawImage(sp.img, -CELL.ox, -CELL.oy, CELL.w, CELL.h);
+  c.drawImage(sp.img, sp.x, sp.y, sp.w, sp.h);
   c.restore();
 }
 
@@ -43,6 +43,10 @@ export function heroCard(c: Ctx, r: Rect, o: CardOpts): void {
   g.addColorStop(1, bg[1]);
   c.fillStyle = g;
   c.fillRect(r.x, r.y, r.w, r.h);
+  // 햇살 무늬
+  c.globalAlpha = 0.2;
+  for (let i = 0; i < 6; i++) L(c, `M${r.x + r.w / 2},${r.y + r.h * 0.6} L${r.x + r.w / 2 + Math.cos(i * 1.047 + 0.4) * 200},${r.y + r.h * 0.6 + Math.sin(i * 1.047 + 0.4) * 200}`, '#ffffff', r.w * 0.13);
+  c.globalAlpha = 1;
   portrait(c, r, o.look, form);
   if (o.gray || o.locked) {
     c.fillStyle = 'rgba(60,58,66,.55)';
@@ -53,9 +57,10 @@ export function heroCard(c: Ctx, r: Rect, o: CardOpts): void {
     c.fillRect(r.x, r.y, r.w, r.h * o.cd);
   }
   const fs = Math.max(10, Math.min(14, r.w * 0.2));
-  c.fillStyle = 'rgba(20,12,10,.72)';
-  if (o.cost !== undefined) c.fillRect(r.x, r.y, r.w, fs + 5);
-  c.fillRect(r.x, r.y + r.h - fs - 4, r.w, fs + 4);
+    if (o.cost !== undefined) { c.fillStyle = '#17110f'; c.fillRect(r.x, r.y, r.w, fs + 4); }
+  c.fillStyle = 'rgba(16,10,8,.86)';
+  if (o.warn || r.w > 90) c.fillRect(r.x, r.y + r.h - fs - 4, r.w, fs + 4);
+  else { const tw = Math.min(r.w, fs * 2.9); c.fillRect(r.x + r.w - tw, r.y + r.h - fs - 3, tw, fs + 3); if (o.key) c.fillRect(r.x, r.y + r.h - fs - 3, fs, fs + 3); }
   c.restore();
   if (o.cost !== undefined) {
     c.fillStyle = '#4fe3ff';

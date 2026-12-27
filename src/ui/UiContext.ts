@@ -1,4 +1,4 @@
-import { E, INK } from '../entities/art';
+import { E } from '../entities/art';
 import { text, type Ctx, type Rect } from './draw';
 import { W, woodBoard } from './wood';
 
@@ -35,9 +35,9 @@ export class UiContext {
   button(r: Rect, label: string, onPress: () => void, o: { on?: boolean; primary?: boolean; disabled?: boolean; size?: number } = {}): void {
     const { c } = this;
     const hot = !o.disabled && this.hover(r);
-    woodBoard(c, r, 7, o.disabled ? '#8a8078' : o.on ? '#e8d04a' : o.primary ? (hot ? '#ffc861' : '#f5ae3c') : hot ? W.woodHi : W.wood);
-    for (const dx of [6, r.w - 6]) if (r.w > 70) E(c, r.x + dx, r.y + r.h / 2, 2, 2, '#5a3a1c', 0);
-    if (label) text(c, label, r.x + r.w / 2, r.y + r.h / 2 + 1, o.size ?? 15, o.disabled ? '#e0d8d0' : W.cream, { align: 'center', weight: 900, max: r.w - 12, outline: o.disabled ? '#5a524c' : INK });
+    woodBoard(c, r, 7, o.disabled ? '#8a8078' : o.on ? '#d8dc3a' : o.primary ? (hot ? '#ffc861' : '#f5ae3c') : hot ? W.woodHi : W.wood);
+    for (const dx of [6, r.w - 6]) if (r.w > 70) E(c, r.x + dx, r.y + r.h / 2, 2, 2, '#4a2a12', 0);
+    if (label) text(c, label, r.x + r.w / 2, r.y + r.h / 2 + 1, o.size ?? 15, o.disabled ? '#e0d8d0' : '#fff6d8', { align: 'center', weight: 900, max: r.w - 12, outline: o.disabled ? '#5a524c' : '#3a1c08' });
     if (!o.disabled) this.region(r, onPress);
   }
 }

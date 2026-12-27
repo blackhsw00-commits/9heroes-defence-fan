@@ -18,7 +18,7 @@ export const ZOMBIES: Readonly<Record<ZombieLook, ZombieDef>> = {
   atv: z({ look: 'atv', name: '사륜차 좀비', hp: 520, atk: 46, speed: 112, interval: 0.9, armor: 'medium', size: 1.15, body: 25, resist: 0.4, food: 32, budget: 6.6 }),
   brute: z({ look: 'brute', name: '거구 좀비', hp: 1400, atk: 82, speed: 23, interval: 1.6, armor: 'heavy', size: 1.45, body: 24, resist: 0.7, attack: { kind: 'cleave', knockback: 24 }, food: 48, budget: 9.5 }),
 
-  baby: z({ look: 'baby', name: '거대 아기 좀비', hp: 2300, atk: 70, speed: 17, interval: 1.7, armor: 'medium', range: 24, size: 2.5, body: 48, resist: 0.9, attack: { kind: 'cleave', knockback: 40 }, food: 160, budget: 0, boss: true }),
+  baby: z({ look: 'baby', name: '초록 거인 좀비', hp: 2300, atk: 70, speed: 17, interval: 1.7, armor: 'medium', range: 24, size: 2.5, body: 48, resist: 0.9, attack: { kind: 'cleave', knockback: 40 }, food: 160, budget: 0, boss: true }),
   knight: z({ look: 'knight', name: '철갑 기사 좀비', hp: 2700, atk: 88, speed: 18, interval: 1.5, armor: 'heavy', range: 34, size: 2.4, body: 42, resist: 0.92, attack: { kind: 'cleave', knockback: 30 }, food: 200, budget: 0, boss: true }),
   chief: z({ look: 'chief', name: '경찰서장 좀비', hp: 3000, atk: 84, speed: 18, interval: 1.9, armor: 'medium', range: 270, type: 'range', size: 2.4, body: 42, resist: 0.92, attack: { kind: 'splash', projectile: 'rocket', speed: 380, radius: 80, knockback: 24 }, food: 220, budget: 0, boss: true }),
   ufo: z({ look: 'ufo', name: 'UFO 우주인 좀비', hp: 3300, atk: 78, speed: 20, interval: 1.2, armor: 'medium', range: 250, type: 'air', size: 2.3, body: 50, resist: 0.95, attack: { kind: 'pierce', projectile: 'laser', speed: 620 }, food: 260, budget: 0, boss: true }),

@@ -2,7 +2,7 @@
 export type Ctx = CanvasRenderingContext2D;
 export interface Rect { x: number; y: number; w: number; h: number }
 
-export const FONT = `"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", system-ui, sans-serif`;
+export const FONT = `"JuaSub", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", system-ui, sans-serif`;
 
 export const C = {
   bg: '#12162b', panel: '#1b2140', panelHi: '#2a3260', line: '#46508a',
