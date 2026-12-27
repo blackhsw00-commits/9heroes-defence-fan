@@ -122,12 +122,13 @@ export function drawTitle(ui: UiContext, l: Layout, time: number, o: { started: 
     put(c, z, x, base - far * u + (i % 2) * 10 * u, u * 0.82, time, 0, side > 0, true);
     for (const dx of [7, 17]) E(c, x + side * -1 * dx * 0.82 * u, base - far * u + (i % 2) * 10 * u - 58 * 0.82 * u, 2.4 * u, 2.4 * u, '#ffffff', 0);
   });
-  const wide = l.portrait ? 1 : 1.42;
+  const wide = l.portrait ? 1 : 1.5;
+  const zoom = l.portrait ? 1.12 : 1.2;
   // 등장인물 단체 사진: [번호, x, y, 배율, 단계]
   const row: readonly (readonly [number, number, number, number, number])[] = [
-    [7, -6, -34, 1.05, 0], [3, -118, -8, 1.3, 2], [6, 112, -4, 1.28, 0], [8, 158, l.portrait ? -226 : -130, 0.95, 0], [5, -92, 34, 1.12, 0], [2, -46, 26, 1.12, 2], [1, 48, 26, 1.12, 2], [4, 98, 42, 1.08, 0], [0, 4, 50, 1.22, 1],
+    [7, -6, -34, 1.05, 0], [3, -118, -8, 1.3, 2], [6, 112, -4, 1.28, 0], [8, l.portrait ? 158 : 176, l.portrait ? -226 : -130, 0.95, 0], [5, -92, 34, 1.12, 0], [2, -46, 26, 1.12, 2], [1, 48, 26, 1.12, 2], [4, 98, 42, 1.08, 0], [0, 4, 50, 1.22, 1],
   ];
-  for (const [i, dx, dy, k, f] of row) put(c, HEROES[i]!.look, cx + dx * wide * u, base + dy * u, u * k, time, f);
+  for (const [i, dx, dy, k, f] of row) put(c, HEROES[i]!.look, cx + dx * wide * u, base + dy * u, u * k * (i === 8 ? 1.1 : zoom), time, f, i === 3);
   put(c, 'biho', cx - (l.portrait ? 128 : 236) * u, base - (l.portrait ? 226 : 104) * u + Math.sin(time * 2) * 4 * u, u * 1.02, time, 0);
 
   logoLine(c, 'NINE', cx, ly, lh);

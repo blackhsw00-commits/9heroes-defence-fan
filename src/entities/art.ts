@@ -39,7 +39,7 @@ export function tint(col: string, dark: boolean): string {
   let v = mixCache.get(key);
   if (!v) {
     const ch = [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16));
-    const m = dark ? [0.66, 0.6, 0.7] : [0.6, 0.6, 0.64];
+    const m = dark ? [0.57, 0.51, 0.62] : [0.6, 0.6, 0.64];
     const out = ch.map((x, i) => Math.round(dark ? x * m[i]! : x * m[i]! + 255 * (1 - m[i]!)));
     mixCache.set(key, (v = `rgb(${out.join()})`));
   }
@@ -56,7 +56,7 @@ function tone(c: Ctx, p: Path2D, fill: string, lw: number, size: number): void {
   c.lineJoin = c.lineCap = 'round';
   c.strokeStyle = INK;
   // 아래쪽이 두꺼워지는 붓선
-  c.lineWidth = lw * 0.82 + 0.5;
+  c.lineWidth = lw * 0.7 + 0.5;
   c.save();
   c.translate(0.45, 0.85);
   c.stroke(p);
@@ -82,7 +82,7 @@ function tone(c: Ctx, p: Path2D, fill: string, lw: number, size: number): void {
     }
     c.restore();
   }
-  c.lineWidth = lw * 0.82;
+  c.lineWidth = lw * 0.7;
   c.stroke(p);
 }
 

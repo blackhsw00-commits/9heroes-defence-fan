@@ -10,7 +10,7 @@ interface Look {
 const LOOKS: Record<Theme | 'title', Look> = {
   title: { sky: ['#0b7fc0', '#9fe6f6'], far: '#1a8a5a', laneA: '#12a060', laneB: '#0f9458', edge: '#0a7a48', deco: '#5fe08a', bark: '#5a4030', leaf: '#1c5a34', kind: 'title' },
   snow: { sky: ['#8c95d6', '#b9bfe8'], far: '#7f88c8', laneA: '#d3effb', laneB: '#fbfefd', edge: '#a9d4ec', deco: '#8a9f7c', bark: '#dfe5cf', leaf: '#ffffff', kind: 'wood' },
-  forest: { sky: ['#1c4a26', '#b8ee6a'], far: '#1f6a2c', laneA: '#149a1c', laneB: '#22b81f', edge: '#0c6a18', deco: '#5fe04a', bark: '#8a6a50', leaf: '#22a83a', kind: 'wood' },
+  forest: { sky: ['#123a1e', '#9ed858'], far: '#164f22', laneA: '#0d7a16', laneB: '#1fa81c', edge: '#0a5a14', deco: '#5fe04a', bark: '#8a6a50', leaf: '#22a83a', kind: 'wood' },
   desert: { sky: ['#f0b060', '#ffeab8'], far: '#d08a50', laneA: '#e8c078', laneB: '#f2d496', edge: '#b98644', deco: '#a87838', bark: '#c08a58', leaf: '#5fa040', kind: 'canyon' },
   harbor: { sky: ['#0c1440', '#3a4a9a'], far: '#1a2560', laneA: '#4c5088', laneB: '#5a5f9a', edge: '#262a58', deco: '#8f96cc', bark: '#5a4a5a', leaf: '#ffd76a', kind: 'dock' },
   lake: { sky: ['#0f5a66', '#9ae8d8'], far: '#1a7a7c', laneA: '#d0b878', laneB: '#3fb09a', edge: '#1f7a72', deco: '#8ff0d0', bark: '#5f8a88', leaf: '#1fa08a', kind: 'wood' },
@@ -145,6 +145,7 @@ function prop(c: Ctx, k: Look, theme: Theme | 'title', x: number, i: number, top
       } else if (m === 3) { if (snow) { shroom(c, x - 12, 6, 14, '#fff6d8'); shroom(c, x + 16, 8, 9, '#fff6d8'); } else { cone(c, x + 14, 78, ['#e6c82a', '#8a5ab8', '#4fc03a'][Math.abs(i) % 3]!, i, false); shroom(c, x - 34, 8, 11, '#e09ad0'); } }
       else if (m === 4) bigTree(c, { ...k, bark: snow ? k.bark : tintHex(k.bark, 1.18) }, x, top, 17 + r * 6, i + 3, snow);
       else if (snow) { cross(c, x, 8, 1.05, true, 0.05); cone(c, x + 66, 62, '#4f9a80', i, true); }
+      else if (theme === 'forest') { boulder(c, x, 40, 50, '#8f948c'); shroom(c, x + 48, 8, 9, '#e0a8d8'); }
       else { curl(c, x - 26, 54, '#f0f0e0', '#e05a6a'); bush(c, x + 28, -14, 24, tintHex(k.leaf, 1.25), i); }
       break;
     }
@@ -285,6 +286,15 @@ export function drawScenery(c: Ctx, theme: Theme | 'title', x0: number, x1: numb
     c.fill(p);
     if (l && l < LANES && k.kind !== 'bridge' && k.kind !== 'dock') { c.globalAlpha = 0.28; c.strokeStyle = k.edge; c.lineWidth = 4; c.save(); c.clip(p); c.stroke(p); c.restore(); c.globalAlpha = 1; }
   }
+  // 라인마다 위쪽이 살짝 어두운 붓칠
+  for (let l = 0; l < LANES; l++) {
+    const y = 8 + l * LANE_H;
+    const q = c.createLinearGradient(0, y, 0, y + LANE_H);
+    q.addColorStop(0, theme === 'snow' ? 'rgba(120,196,236,.2)' : 'rgba(0,20,10,.26)');
+    q.addColorStop(0.5, theme === 'snow' ? 'rgba(120,196,236,0)' : 'rgba(0,20,10,0)');
+    c.fillStyle = q;
+    c.fillRect(x0, y, w, LANE_H);
+  }
   ground(c, k, theme, x0, x1, bottom);
 }
 
@@ -345,6 +355,7 @@ function ground(c: Ctx, k: Look, theme: Theme | 'title', x0: number, x1: number,
   for (let x = start(17); x < x1; x += 17) {
     const h = 9 + hash(x) * 15;
     if (theme === 'desert' || theme === 'road' || theme === 'cave' || theme === 'volcano') { if (hash(x + 5) > 0.55) pebble(c, x, 8, 5 + hash(x) * 6, k.kind === 'canyon' ? '#a88a6a' : k.bark); continue; }
+    if (snow && hash(x + 9) > 0.45) { S(c, `M${x - 12},14 Q${x - 6},${-h * 0.5} ${x + 6},${-h * 0.4} Q${x + 20},${-h * 0.2} ${x + 26},14 Z`, '#ffffff', 0, 3, '#c3e2f2'); continue; }
     const col = snow ? '#5f7a5c' : theme === 'title' ? '#0f8a50' : tintHex(k.laneB, 0.72);
     S(c, `M${x - 4},12 Q${x - 3},${10 - h * 0.7} ${x - 8},${8 - h} Q${x + 2},${8 - h * 0.6} ${x + 3},6 Q${x + 5},${6 - h} ${x + 11},${6 - h * 1.1} Q${x + 8},-2 ${x + 10},6 Q${x + 14},${8 - h * 0.6} ${x + 21},${8 - h * 0.7} Q${x + 15},4 ${x + 15},12 Z`, col, 1.8, 2);
     if (snow) S(c, `M${x - 14},14 Q${x - 10},${2 - h * 0.35} ${x},${5 - h * 0.3} Q${x + 12},${-h * 0.3} ${x + 20},14 Z`, '#ffffff', 0, 2, '#d3ecf8');
