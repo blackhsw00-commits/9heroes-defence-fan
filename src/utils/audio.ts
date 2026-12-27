@@ -1,10 +1,10 @@
 export type SfxName =
   | 'summon' | 'hit' | 'shoot' | 'explode' | 'freeze' | 'heal' | 'nova' | 'denied' | 'click'
-  | 'baseHit' | 'quake' | 'bossWarn' | 'dive' | 'impact' | 'roar' | 'claw' | 'win' | 'lose';
+  | 'baseHit' | 'quake' | 'bossWarn' | 'dive' | 'impact' | 'roar' | 'claw' | 'win' | 'lose' | 'cannon' | 'zap' | 'upgrade';
 
 /** 같은 효과음이 겹쳐 시끄러워지지 않도록 하는 최소 간격(초) */
 const MIN_GAP: Partial<Record<SfxName, number>> = {
-  hit: 0.06, shoot: 0.08, explode: 0.1, freeze: 0.15, heal: 0.25, baseHit: 0.15, claw: 0.1,
+  hit: 0.06, shoot: 0.08, explode: 0.1, freeze: 0.15, heal: 0.25, baseHit: 0.15, claw: 0.1, cannon: 0.12, zap: 0.12,
 };
 
 interface ToneOpts { type?: OscillatorType; from: number; to?: number; dur: number; vol: number; delay?: number }
@@ -107,6 +107,17 @@ export class Sfx {
         break;
       case 'claw':
         [0, 0.035, 0.07].forEach((d) => this.noise({ filter: 'bandpass', from: 3800, to: 900, dur: 0.09, vol: 0.2, delay: d, q: 2 }));
+        break;
+      case 'cannon':
+        this.tone({ from: 180, to: 50, dur: 0.18, vol: 0.4 });
+        this.noise({ filter: 'lowpass', from: 1800, to: 200, dur: 0.15, vol: 0.3 });
+        break;
+      case 'zap':
+        this.tone({ type: 'sawtooth', from: 1500, to: 240, dur: 0.12, vol: 0.1 });
+        this.noise({ filter: 'bandpass', from: 5000, to: 1800, dur: 0.1, vol: 0.12 });
+        break;
+      case 'upgrade':
+        [440, 554, 659, 880].forEach((f, i) => this.tone({ type: 'square', from: f, dur: 0.12, vol: 0.09, delay: i * 0.06 }));
         break;
       case 'win':
         [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone({ type: 'triangle', from: f, dur: 0.35, vol: 0.25, delay: i * 0.12 }));

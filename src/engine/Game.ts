@@ -1,7 +1,9 @@
-import { STAGES } from '../data/waves';
-import { drawCards } from '../ui/CardBar';
-import { drawBanner, drawHud } from '../ui/Hud';
-import { drawPause, drawResult, drawTitle } from '../ui/Modals';
+import { BASE_UPGRADES, HERO_MAX_LV, SKILL_MAX_LV, SKILLS, SUPER_MAX_LV, LANES, formOf, heroUpCost, skillUpCost, superUpCost } from '../data/config';
+import { HEROES, SUPERS } from '../data/heroes';
+import { STAGE_COUNT, STAGES_PER_WORLD, WORLDS } from '../data/waves';
+import { drawHud, type Aim } from '../ui/Battle';
+import { drawHub, type Tab } from '../ui/Hub';
+import { drawPause, drawResult, drawStory, drawTitle } from '../ui/Screens';
 import { UiContext } from '../ui/UiContext';
 import { Sfx } from '../utils/audio';
 import { clamp } from '../utils/math';
@@ -9,42 +11,54 @@ import { loadNumber, saveNumber } from '../utils/storage';
 import { Camera } from './Camera';
 import { bindInput } from './Input';
 import { Renderer } from './Renderer';
-import { Viewport } from './Viewport';
+import { heroOpen, loadSave, newSave, skillOpen, superOpen, writeSave, type SaveData } from './Save';
+import { Viewport, laneAt } from './Viewport';
 import { World } from './World';
 
 const STEP = 1 / 60;
-/** 승패 확정 후 결과창까지의 연출 시간 */
-const RESULT_DELAY = 1.2;
-
-type Screen = 'title' | 'battle';
+const RESULT_DELAY = 1.3;
+type Screen = 'title' | 'story' | 'hub' | 'battle';
 
 export class Game {
+  save: SaveData = loadSave();
   world: World;
+  screen: Screen = 'title';
+  aim: Aim = null;
   private readonly vp: Viewport;
   private readonly renderer: Renderer;
   private readonly ui: UiContext;
   private readonly camera = new Camera();
   private readonly sfx = new Sfx(loadNumber('muted', 0) === 1);
-  private screen: Screen = 'title';
   private paused = false;
   private speed: 1 | 2 = 1;
-  private unlocked = clamp(Math.floor(loadNumber('unlocked', 0)), 0, STAGES.length - 1);
-  private selected = this.unlocked;
+  private cheat = false;
+  private superTab = false;
+  private tab: Tab = 'map';
+  private mapWorld = this.currentWorld();
+  private pick = 0;
+  private superPick = 0;
   private touch = window.matchMedia('(pointer: coarse)').matches;
   private last = 0;
   private acc = 0;
   private time = 0;
+  private screenT = 0;
   private resultT = 0;
+  private firstClear = false;
+  private confirmReset = false;
 
   constructor(canvas: HTMLCanvasElement, probe: HTMLElement) {
     this.vp = new Viewport(canvas, probe);
     this.renderer = new Renderer(this.vp);
     this.ui = new UiContext(this.renderer.ctx);
-    this.world = this.createWorld(this.selected);
+    this.world = this.createWorld(Math.min(this.save.cleared, STAGE_COUNT - 1));
     bindInput(this.vp, {
       press: (x, y) => {
         this.sfx.unlock();
         return this.ui.press(x, y);
+      },
+      tap: (_, y) => {
+        const lane = laneAt(this.vp.layout, y);
+        if (lane >= 0) this.deploy(lane);
       },
       drag: (dx) => {
         if (this.screen === 'battle') this.camera.drag(dx, this.vp.layout);
@@ -67,6 +81,7 @@ export class Game {
       const dt = Math.min(0.1, (now - this.last) / 1000 || 0);
       this.last = now;
       this.time += dt;
+      this.screenT += dt;
       this.vp.sync();
       this.tick(dt);
       this.render();
@@ -74,12 +89,19 @@ export class Game {
     requestAnimationFrame(frame);
   }
 
-  private get fighting(): boolean {
-    return this.screen === 'battle' && this.world.outcome === 'playing';
-  }
+  private get fighting(): boolean { return this.screen === 'battle' && this.world.outcome === 'playing'; }
+  private currentWorld(): number { return Math.min(WORLDS.length - 1, Math.floor(this.save.cleared / STAGES_PER_WORLD)); }
 
   private createWorld(stage: number): World {
-    return new World(stage, (n) => this.sfx.play(n));
+    const s = this.save;
+    const w = new World(stage, {
+      save: s,
+      heroes: HEROES.map((_, i) => heroOpen(s, i, this.cheat)),
+      skills: SKILLS.map((_, i) => skillOpen(s, i, this.cheat)),
+      supers: superOpen(s, this.cheat) ? s.superPick : [],
+    }, (n) => this.sfx.play(n));
+    w.setCheat(this.cheat);
+    return w;
   }
 
   /** 고정 시간 간격 시뮬레이션. 배속은 스텝 수만 늘려 결과가 달라지지 않음 */
@@ -92,80 +114,207 @@ export class Game {
         this.world.update(STEP);
       }
       if (!this.fighting) {
-        if (this.resultT === 0 && this.world.outcome === 'win') this.unlockNext();
+        if (this.resultT === 0) this.settle();
         this.resultT += dt;
       }
     }
     this.camera.update(this.world, this.vp.layout, dt);
   }
 
-  private unlockNext(): void {
-    const next = Math.min(STAGES.length - 1, this.world.stageIndex + 1);
-    if (next > this.unlocked) {
-      this.unlocked = next;
-      saveNumber('unlocked', next);
+  /** 결과를 한 번만 저장 */
+  private settle(): void {
+    const { world: w, save: s } = this;
+    s.food += w.food;
+    this.firstClear = false;
+    this.aim = null;
+    if (w.outcome === 'win') {
+      s.food += w.stage.clearBonus;
+      s.superFood += w.stage.superFood;
+      if (w.stage.index + 1 > s.cleared) {
+        this.firstClear = true;
+        s.cleared = w.stage.index + 1;
+      }
     }
+    writeSave(s);
   }
 
   private render(): void {
-    const { ui, world, vp } = this;
+    const { ui, vp, world } = this;
     const l = vp.layout;
     ui.begin();
-    this.renderer.drawWorld(world, this.camera, this.time);
-    drawBanner(ui.c, l, world);
-    drawHud(ui, l, world, this.camera, { speed: this.speed, muted: this.sfx.muted, paused: this.paused }, {
-      toggleSpeed: () => { this.speed = this.speed === 1 ? 2 : 1; this.sfx.play('click'); },
-      togglePause: () => this.togglePause(),
-      toggleMute: () => this.toggleMute(),
-      toggleCheat: () => { world.setCheat(!world.cheat); this.sfx.play('click'); },
-    });
-    drawCards(ui, l, world, this.time, !this.touch, (i) => this.summon(i));
-
+    ui.c.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
     if (this.screen === 'title') {
       drawTitle(ui, l, this.time, {
-        unlocked: this.unlocked, selected: this.selected, touch: this.touch,
-        onSelect: (i) => { this.selected = i; this.world = this.createWorld(i); this.sfx.play('click'); },
-        onStart: () => this.startStage(this.selected),
+        started: this.save.cleared > 0 || this.save.food > 0, muted: this.sfx.muted, confirmReset: this.confirmReset,
+        onStart: () => this.go(this.save.cleared === 0 && this.save.food === 0 ? 'story' : 'hub'),
+        onMute: () => this.toggleMute(),
+        onReset: () => {
+          if (!this.confirmReset) { this.confirmReset = true; return; }
+          this.save = newSave();
+          writeSave(this.save);
+          this.confirmReset = false;
+        },
       });
-    } else if (this.paused) {
-      drawPause(ui, l, {
-        onResume: () => this.togglePause(),
-        onRestart: () => this.startStage(world.stageIndex),
-        onMenu: () => this.toTitle(),
-      });
-    } else if (world.outcome !== 'playing' && this.resultT > RESULT_DELAY) {
+      return;
+    }
+    if (this.screen === 'story') {
+      drawStory(ui, l, this.screenT, () => this.startStage(0));
+      return;
+    }
+    if (this.screen === 'hub') {
+      this.renderHub();
+      return;
+    }
+
+    let hoverLane: number | null = null;
+    if (this.aim && this.fighting) {
+      const p = ui.pointer;
+      hoverLane = p && p.y < l.field.h ? laneAt(l, p.y) : -1;
+    }
+    this.renderer.drawWorld(world, this.camera, this.time, hoverLane);
+    drawHud(ui, l, world, this.camera, {
+      speed: this.speed, muted: this.sfx.muted, paused: this.paused, aim: this.aim, superTab: this.superTab, showKeys: !this.touch, superFood: this.save.superFood, time: this.time,
+    }, {
+      speed: () => { this.speed = this.speed === 1 ? 2 : 1; this.sfx.play('click'); },
+      pause: () => this.togglePause(),
+      mute: () => this.toggleMute(),
+      cheat: () => {
+        this.cheat = !this.cheat;
+        world.setCheat(this.cheat);
+        // 켜면 그 자리에서 모든 히어로·스킬·슈퍼히어로를 쓸 수 있음
+        const f = this.createWorld(world.stage.index);
+        Object.assign(world.load, f.load);
+        if (this.cheat || !f.load.supers.length) world.supersLeft = [...f.load.supers];
+        this.sfx.play('click');
+      },
+      aim: (a) => this.setAim(a),
+      superTab: () => { this.superTab = !this.superTab; this.aim = null; this.sfx.play('click'); },
+    });
+    if (this.aim && this.fighting) this.hint(l.w / 2, l.field.h - 30);
+
+    if (this.paused) drawPause(ui, l, { onResume: () => this.togglePause(), onRestart: () => this.startStage(world.stage.index), onMap: () => this.toHub('map') });
+    else if (!this.fighting && this.resultT > RESULT_DELAY) {
       drawResult(ui, l, world, {
-        onRestart: () => this.startStage(world.stageIndex),
-        onNext: () => this.startStage(world.stageIndex + 1),
-        onMenu: () => this.toTitle(),
+        firstClear: this.firstClear,
+        onRestart: () => this.startStage(world.stage.index),
+        onNext: () => this.startStage(world.stage.index + 1),
+        onMap: () => this.toHub('map'),
+        onUpgrade: () => this.toHub('up'),
       });
     }
   }
 
-  private startStage(i: number): void {
-    const cheat = this.screen === 'battle' && this.world.cheat;
-    this.selected = i;
+  private hint(x: number, y: number): void {
+    const { c } = this.ui;
+    const verb = this.aim!.kind === 'skill' ? '스킬을 쓸' : '보낼';
+    c.font = '800 14px sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.lineWidth = 4;
+    c.lineJoin = 'round';
+    c.strokeStyle = '#211a22';
+    c.fillStyle = '#fff06a';
+    const s = `${verb} 라인을 누르세요`;
+    c.strokeText(s, x, y);
+    c.fillText(s, x, y);
+  }
+
+  private renderHub(): void {
+    const s = this.save;
+    const click = (): void => this.sfx.play('click');
+    drawHub(this.ui, this.vp.layout, s, { tab: this.tab, world: this.mapWorld, pick: this.pick, superPick: this.superPick, cheat: this.cheat, time: this.time }, {
+      tab: (t) => { this.tab = t; click(); },
+      world: (w) => { this.mapWorld = clamp(w, 0, WORLDS.length - 1); click(); },
+      start: (i) => this.startStage(i),
+      back: () => this.go('title'),
+      cheat: () => { this.cheat = !this.cheat; if (!this.cheat && !superOpen(s, false) && this.tab === 'super') this.tab = 'map'; click(); },
+      pick: (i) => { this.pick = i; click(); },
+      superPick: (i) => { this.superPick = i; click(); },
+      upgrade: (i) => this.upgrade(i),
+      upgradeSuper: (i) => {
+        const cost = superUpCost(s.superLv[i]!);
+        if (s.superLv[i]! >= SUPER_MAX_LV || (!this.cheat && s.superFood < cost)) return;
+        if (!this.cheat) s.superFood -= cost;
+        s.superLv[i]!++;
+        this.sfx.play('upgrade');
+        writeSave(s);
+      },
+      toggleSuper: (i) => {
+        const at = s.superPick.indexOf(i);
+        if (at >= 0) s.superPick.splice(at, 1);
+        else if (s.superPick.length < 3 && SUPERS[i]) s.superPick.push(i);
+        click();
+        writeSave(s);
+      },
+    });
+  }
+
+  private upgrade(i: number): void {
+    const s = this.save;
+    const pay = (cost: number): boolean => {
+      if (this.cheat) return true;
+      if (s.food < cost) return false;
+      s.food -= cost;
+      return true;
+    };
+    if (i < 10) {
+      const lv = s.heroLv[i]!;
+      if (lv >= HERO_MAX_LV || !pay(heroUpCost(HEROES[i]!.cost, lv))) return;
+      s.heroLv[i] = lv + 1;
+      this.sfx.play(formOf(lv + 1) > formOf(lv) ? 'nova' : 'upgrade');
+    } else if (i < 13) {
+      const lv = s.skillLv[i - 10]!;
+      if (lv >= SKILL_MAX_LV || !pay(skillUpCost(lv))) return;
+      s.skillLv[i - 10] = lv + 1;
+      this.sfx.play('upgrade');
+    } else {
+      const b = BASE_UPGRADES[i - 13]!;
+      const lv = s.baseLv[i - 13]!;
+      if (lv >= b.max || !pay(b.cost(lv))) return;
+      s.baseLv[i - 13] = lv + 1;
+      this.sfx.play('upgrade');
+    }
+    writeSave(s);
+  }
+
+  private go(s: Screen): void {
+    this.screen = s;
+    this.screenT = 0;
+    this.confirmReset = false;
+    this.sfx.play('click');
+  }
+
+  startStage(i: number): void {
     this.world = this.createWorld(i);
-    this.world.setCheat(cheat);
-    this.screen = 'battle';
+    this.go('battle');
     this.paused = false;
+    this.aim = this.world.stage.index === 0 ? { kind: 'hero', i: 0 } : null;
+    this.superTab = false;
     this.resultT = 0;
     this.acc = 0;
     this.camera.reset();
-    this.sfx.play('click');
   }
 
-  private toTitle(): void {
-    this.selected = Math.min(this.world.stageIndex, this.unlocked);
-    this.world = this.createWorld(this.selected);
-    this.screen = 'title';
+  private toHub(t: Tab): void {
+    this.tab = t;
+    this.mapWorld = this.currentWorld();
     this.paused = false;
-    this.camera.reset();
+    this.go('hub');
+  }
+
+  private setAim(a: Aim): void {
+    if (!this.fighting || this.paused) return;
+    this.aim = a;
     this.sfx.play('click');
   }
 
-  private summon(i: number): void {
-    if (this.fighting && !this.paused) this.world.summon(i);
+  /** 선택한 카드/스킬을 라인에 투입. 히어로는 선택이 유지되어 연속으로 보낼 수 있음 */
+  private deploy(lane: number): void {
+    if (!this.fighting || this.paused || !this.aim) return;
+    const { kind, i } = this.aim;
+    if (kind === 'hero') this.world.summon(i, lane);
+    else if (kind === 'skill') { if (this.world.castSkill(i, lane)) this.aim = null; }
+    else if (this.world.summonSuper(i, lane)) this.aim = null;
   }
 
   private togglePause(): void {
@@ -182,24 +331,22 @@ export class Game {
 
   private onKey(e: KeyboardEvent): void {
     this.sfx.unlock();
-    const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
-    if (digit) {
-      this.summon((Number(digit[1]) + 9) % 10);
+    if (e.code === 'KeyM') { this.toggleMute(); return; }
+    if (this.screen !== 'battle') return;
+    const d = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+    if (d) {
+      const i = (Number(d[1]) + 9) % 10;
+      if (this.superTab) { if (i < this.world.supersLeft.length) this.setAim({ kind: 'super', i }); }
+      else if (this.world.load.heroes[i]) this.setAim({ kind: 'hero', i });
       return;
     }
-    switch (e.code) {
-      case 'Space':
-      case 'KeyP':
-      case 'Escape':
-        e.preventDefault();
-        this.togglePause();
-        break;
-      case 'KeyM':
-        this.toggleMute();
-        break;
-      case 'Enter':
-        if (this.screen === 'title') this.startStage(this.selected);
-        break;
+    const lane = ['KeyQ', 'KeyW', 'KeyE', 'KeyR'].indexOf(e.code);
+    if (lane >= 0 && lane < LANES) { this.deploy(lane); return; }
+    const sk = ['KeyZ', 'KeyX', 'KeyC'].indexOf(e.code);
+    if (sk >= 0) { if (this.world.load.skills[sk]) this.setAim({ kind: 'skill', i: sk }); return; }
+    if (e.code === 'Space' || e.code === 'KeyP' || e.code === 'Escape') {
+      e.preventDefault();
+      this.togglePause();
     }
   }
 }

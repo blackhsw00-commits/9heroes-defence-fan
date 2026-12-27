@@ -1,45 +1,45 @@
 import type { AttackDef, ProjectileLook, Team } from '../data/types';
 import { lerp } from '../utils/math';
-import { Base } from './Base';
+import type { Base } from './Base';
 import type { Unit } from './Unit';
 
-export interface ShotOpts { mult: number; crit: boolean; stun: number }
-
+/** 투사체. pierce 는 직선으로 라인을 관통하고, 나머지는 목표를 추적 */
 export class Projectile {
   readonly look: ProjectileLook;
+  readonly hitSet = new Set<Unit>();
   x: number;
   y: number;
   angle = 0;
   done = false;
   private t = 0;
   private tx: number;
-  private ty: number;
 
   constructor(
-    readonly team: Team,
-    readonly attack: AttackDef,
-    readonly atk: number,
-    private readonly sx: number,
-    private readonly sy: number,
-    readonly lane: number,
-    readonly target: Unit | Base,
-    readonly opts: ShotOpts,
+    readonly team: Team, readonly attack: AttackDef, readonly atk: number, readonly dir: number,
+    private readonly sx: number, private readonly sy: number, readonly lane: number,
+    readonly target: Unit | null, readonly base: Base, readonly maxDist: number, readonly form: number,
   ) {
-    this.look = attack.projectile ?? 'arrow';
+    this.look = attack.projectile ?? 'bullet';
     this.x = sx;
     this.y = sy;
-    this.tx = target.x;
-    this.ty = target instanceof Base ? 50 : target.height * 0.5;
+    this.tx = target?.x ?? base.x;
   }
 
-  /** 목표를 추적하며 전진. 도착한 프레임에 true */
+  /** 도착(또는 관통탄의 사거리 끝)하면 true */
   update(dt: number): boolean {
-    if (this.target instanceof Base || this.target.targetable) this.tx = this.target.x;
+    const v = this.attack.speed ?? 500;
+    if (this.attack.kind === 'pierce') {
+      this.x += v * dt * this.dir;
+      this.angle = this.dir > 0 ? 0 : Math.PI;
+      return Math.abs(this.x - this.sx) >= this.maxDist;
+    }
+    if (this.target?.targetable) this.tx = this.target.x;
     const dist = Math.max(30, Math.abs(this.tx - this.sx));
-    this.t = Math.min(1, this.t + ((this.attack.projectileSpeed ?? 500) * dt) / dist);
-    const arc = this.attack.splash ? dist * 0.08 : dist * 0.14;
+    this.t = Math.min(1, this.t + (v * dt) / dist);
+    const arc = this.look === 'cannonball' ? dist * 0.22 : this.look === 'arrow' ? dist * 0.08 : 0;
+    const ty = this.target ? Math.min(60, this.target.height * 0.5) : 40;
     const nx = lerp(this.sx, this.tx, this.t);
-    const ny = lerp(this.sy, this.ty, this.t) + Math.sin(this.t * Math.PI) * arc;
+    const ny = lerp(this.sy, ty, this.t) + Math.sin(this.t * Math.PI) * arc;
     if (nx !== this.x || ny !== this.y) this.angle = Math.atan2(-(ny - this.y), nx - this.x);
     this.x = nx;
     this.y = ny;

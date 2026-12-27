@@ -1,4 +1,4 @@
-import { CONFIG } from '../data/config';
+import { FIELD, LANE_H, LANES } from '../data/config';
 import type { Rect } from '../ui/draw';
 import { clamp } from '../utils/math';
 
@@ -6,44 +6,32 @@ export interface Layout {
   w: number;
   h: number;
   portrait: boolean;
-  /** 노치 등을 제외한 안전 영역 */
   safe: Rect;
-  hud: Rect;
   field: Rect;
-  cards: Rect;
+  /** 하단 나무판(포션 + 카드) */
+  bar: Rect;
   cardRows: 1 | 2;
   /** 월드 1단위당 CSS px */
   scale: number;
-  groundY: number;
+  /** 라인 0 의 위쪽 경계(지평선) y */
+  horizon: number;
 }
 
-/** 화면 크기로부터 전체 배치를 계산. 모든 값은 CSS px */
+const GROUND = LANE_H * LANES + 26;
+
 export function computeLayout(w: number, h: number, inset: { t: number; r: number; b: number; l: number }): Layout {
   const safe: Rect = { x: inset.l, y: inset.t, w: w - inset.l - inset.r, h: h - inset.t - inset.b };
   const portrait = safe.w < safe.h;
-  // 카드 10장이 터치하기 충분한 폭(52px)을 못 가지면 2줄로
-  const cardRows = safe.w / 10 < 52 ? 2 : 1;
-
-  const hudH = portrait ? 112 : clamp(safe.h * 0.1, 72, 84);
-  const cardsH = cardRows === 2
-    ? clamp(safe.h * 0.26, 116, 210)
-    : clamp(safe.h * 0.2, 74, Math.min(160, (safe.w / 10) * 1.35));
-
-  const hud: Rect = { x: safe.x, y: safe.y, w: safe.w, h: hudH };
-  const cards: Rect = { x: safe.x, y: safe.y + safe.h - cardsH, w: safe.w, h: cardsH };
-  // 전장은 HUD 와 카드 사이만 사용하므로 절대 겹치지 않음
-  const top = hud.y + hud.h;
-  const field: Rect = { x: 0, y: top, w, h: Math.max(60, cards.y - top) };
-
-  const fit = w / CONFIG.world.width;
-  let scale: number;
-  if (portrait) {
-    // 좁은 화면은 확대하고 카메라가 전선을 따라감
-    scale = Math.min(Math.max(fit, w / clamp(w * 1.6, 620, 1000)), field.h / 330);
-  } else {
-    scale = Math.min(Math.max(fit, Math.min(0.56, field.h / 380)), field.h / 300);
-  }
-  return { w, h, portrait, safe, hud, field, cards, cardRows, scale, groundY: field.y + field.h * (portrait ? 0.76 : 0.8) };
+  const cardRows = safe.w < 620 ? 2 : 1;
+  const barH = cardRows === 2 ? clamp(safe.h * 0.24, 126, 200) : clamp(safe.h * 0.21, 70, 128);
+  const bar: Rect = { x: safe.x, y: safe.y + safe.h - barH, w: safe.w, h: barH };
+  const field: Rect = { x: 0, y: 0, w, h: Math.max(60, bar.y) };
+  const usable = field.h - safe.y;
+  // 4라인과 배경 숲이 모두 보이는 크기. 폭이 좁으면 최소 가시 거리를 보장
+  const scale = Math.min(usable / 345, w / (portrait ? 430 : 600));
+  // 세로 화면은 남는 높이를 위(하늘·숲)와 아래(풀숲)로 나눔
+  const spare = Math.max(0, usable - 345 * scale);
+  return { w, h, portrait, safe, field, bar, cardRows, scale, horizon: field.h - GROUND * scale - spare * 0.38 };
 }
 
 /** 캔버스 백버퍼 크기/DPR/안전영역을 자동으로 추적 */
@@ -71,12 +59,17 @@ export class Viewport {
     return true;
   }
 
-  /** 포인터 이벤트 좌표 → 레이아웃 좌표(CSS px) */
   toLocal(e: { clientX: number; clientY: number }): { x: number; y: number } {
     const r = this.canvas.getBoundingClientRect();
-    return {
-      x: ((e.clientX - r.left) * this.layout.w) / r.width,
-      y: ((e.clientY - r.top) * this.layout.h) / r.height,
-    };
+    return { x: ((e.clientX - r.left) * this.layout.w) / r.width, y: ((e.clientY - r.top) * this.layout.h) / r.height };
   }
 }
+
+/** 화면 y → 라인. 라인 밖이면 가장 가까운 라인, 하늘을 누르면 -1 */
+export function laneAt(l: Layout, y: number): number {
+  const v = (y - l.horizon) / l.scale - 8;
+  if (v < -34) return -1;
+  return clamp(Math.floor(v / LANE_H), 0, LANES - 1);
+}
+
+export const worldWidth = FIELD.width;

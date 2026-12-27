@@ -1,11 +1,19 @@
-import { blob, ell, limb, poly, swing, wing, type Pose } from './sprites';
+import { E, INK, P, limb, swing, wing, type Ctx, type Pose } from './art';
 
-type Ctx = CanvasRenderingContext2D;
-
-const FUR = '#f59a23';
-const FUR_DARK = '#d97d14';
+interface Coat { fur: string; dark: string; stripe: string; wing: string; wingFar: string; tip: string }
+/** 변신 단계별 털빛: 비호 → 전장의 비호 → 백호 → 금강 비호 */
+const COATS: readonly Coat[] = [
+  { fur: '#f59a23', dark: '#d97d14', stripe: '#2a1a10', wing: '#ffd257', wingFar: '#d9a03f', tip: '#fffbe8' },
+  { fur: '#f0851a', dark: '#c96a10', stripe: '#2a1a10', wing: '#e0523a', wingFar: '#a8362a', tip: '#ffd9a0' },
+  { fur: '#f2f5fc', dark: '#c9d2e4', stripe: '#2b3350', wing: '#9fd0ff', wingFar: '#6a9ed8', tip: '#ffffff' },
+  { fur: '#ffcf3a', dark: '#dca01c', stripe: '#5a2a08', wing: '#fff3b0', wingFar: '#e0b84a', tip: '#ffffff' },
+];
 const CREAM = '#fff1d6';
-const STRIPE = '#2a1a10';
+
+const ell = (c: Ctx, x: number, y: number, rx: number, ry: number, f: string, rot = 0): void => E(c, x, y, rx, ry, f, 0, rot);
+const blob = (c: Ctx, x: number, y: number, rx: number, ry: number, f: string, rot = 0, lw = 2.2): void => E(c, x, y, rx, ry, f, lw, rot);
+const poly = (c: Ctx, pts: readonly number[], f: string, lw = 2): void => P(c, `M${pts.map((v, i) => (i % 2 ? `${v} ` : `${i ? 'L' : ''}${v},`)).join('')}Z`, f, lw);
+let STRIPE = COATS[0]!.stripe;
 
 function stripe(c: Ctx, x1: number, y1: number, cx: number, cy: number, x2: number, y2: number, w = 3): void {
   c.strokeStyle = STRIPE;
@@ -19,18 +27,23 @@ function stripe(c: Ctx, x1: number, y1: number, cx: number, cy: number, x2: numb
 
 /** 날개 달린 호랑이. 옆모습, +x 가 정면 */
 export function drawBiho(c: Ctx, p: Pose): void {
+  const coat = COATS[Math.min(p.f, 3)]!;
+  const FUR = coat.fur;
+  const FUR_DARK = coat.dark;
+  STRIPE = coat.stripe;
+  const t = p.c * Math.PI * 2;
   const phase = p.phase ?? 'ground';
   const air = phase !== 'ground';
   const diving = phase === 'entry' || phase === 'redive';
   const roaring = phase === 'hover';
   const run = p.moving ? 1 : 0;
-  const s = p.t * 11;
+  const s = t;
   const claw = p.atk > 0 ? swing(p.atk) : 0;
   const lunge = p.atk > 0 ? Math.sin(p.atk * Math.PI) * 9 : 0;
-  const breathe = Math.sin(p.t * 3) * 0.8;
+  const breathe = Math.sin(t) * 0.8;
 
   // 날개 각도: 지상 = 반쯤 접음, 상승/체공 = 활짝 퍼덕임, 강하 = 뒤로 젖힘
-  const flap = diving ? 0.75 : air ? 1.15 + Math.sin(p.t * 22) * 0.5 : 1.0 + Math.sin(p.t * 3.5) * 0.07 + run * Math.sin(s) * 0.12;
+  const flap = diving ? 0.75 : air ? 1.15 + Math.sin(t * 2) * 0.5 : 1.0 + Math.sin(t) * 0.07 + run * Math.sin(s) * 0.12;
   const len = air ? 78 : 60;
   const spread = diving ? 0.1 : air ? 0.27 : 0.17;
 
@@ -40,13 +53,13 @@ export function drawBiho(c: Ctx, p: Pose): void {
   // 먼 쪽 날개
   c.save();
   c.translate(4, -40);
-  wing(c, len * 0.92, flap + 0.42, '#d9a03f', '#f7dd9c', spread);
+  wing(c, len * 0.92, flap + 0.42, coat.wingFar, coat.tip, spread);
   c.restore();
 
   // 꼬리
-  const tw = Math.sin(p.t * 4) * 6;
+  const tw = Math.sin(t) * 6;
   c.lineCap = 'round';
-  for (const [w, col] of [[10, '#1c1a2b'], [6.5, FUR]] as const) {
+  for (const [w, col] of [[10, INK], [6.5, FUR]] as const) {
     c.strokeStyle = col;
     c.lineWidth = w;
     c.beginPath();
@@ -91,6 +104,11 @@ export function drawBiho(c: Ctx, p: Pose): void {
     leg(19, 0.9, FUR);
   }
 
+  if (p.f === 1 || p.f === 3) {
+    // 전장의 목도리 / 금강 갑주
+    poly(c, [8, -46, 26, -44, 27, -24, 12, -17, 2, -28], p.f === 1 ? '#c0392f' : '#8a4fd0');
+    if (p.f === 3) blob(c, 17, -29, 5, 5, '#fff6c8', 0, 1.8);
+  }
   // 머리
   c.save();
   c.translate(32, -46);
@@ -123,7 +141,7 @@ export function drawBiho(c: Ctx, p: Pose): void {
   // 가까운 쪽 날개
   c.save();
   c.translate(-2, -42);
-  wing(c, len, flap, '#ffd257', '#fffbe8', spread);
+  wing(c, len, flap, coat.wing, coat.tip, spread);
   c.restore();
   c.restore();
 }

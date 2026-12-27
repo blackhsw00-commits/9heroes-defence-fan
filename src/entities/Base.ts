@@ -1,6 +1,6 @@
 import type { Team } from '../data/types';
 
-/** 성(기지). x 는 성벽 앞면 위치 */
+/** 기지(해적선 / 묘비). x 는 앞면 위치 */
 export class Base {
   hp: number;
   hitFlash = 0;
